@@ -1,6 +1,6 @@
-# SkillTrack Backend (Group 18) – Courses & Lessons
+# SkillTrack Backend (Group 18) – Courses, Lessons & Notifications
 
-Spring Boot backend for SkillTrack. This repository holds the **Courses and Lessons** module.
+Spring Boot backend for SkillTrack. This repository holds the **Courses and Lessons** and **Notifications** modules.
 The database schema (12 Flyway migrations) lives in the separate `SkillTrack-Database-` repository and is **not copied here**.
 
 ## Tech stack
@@ -124,6 +124,44 @@ Request body (`title` required; everything else optional):
 
 `completedAt` and the initial `sortOrder` are filled by database triggers.
 
+### Notifications
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/notifications` | My notifications whose `notifyAt` has passed, newest first. `?unreadOnly=true` for unread only |
+| GET | `/api/notifications/unread-count` | `{ "count": 3 }` |
+| PATCH | `/api/notifications/{id}` | `{ "read": true }` or `false` (`readAt` is filled/cleared by a database trigger) |
+| PATCH | `/api/notifications/read-all` | Mark all my due notifications read → `204` |
+| DELETE | `/api/notifications/{id}` | Delete → `204` |
+
+Users cannot create notifications through the API. Other modules create them in Java with
+`NotificationService.createIfAbsent(new NewNotification(...))`. It inserts with
+`ON CONFLICT (user_id, dedupe_key) DO NOTHING`, so calling it again with the same `dedupeKey`
+for the same user never creates a duplicate (it returns `false`).
+Example keys: `GOAL_DEADLINE:<goalId>:<deadline>`, `MILESTONE:COURSE:<courseId>:100`.
+
+### Reminders (automatic)
+
+`ReminderScheduler` runs `ReminderService` **every hour** and creates the notifications listed in the proposal
+("reminders for upcoming deadlines, pending goals and planned learning activities, as well as milestone notifications").
+It only reads the database; every reminder has a `dedupe_key`, so repeated runs never create duplicates.
+
+| Rule | Source | Type | dedupe_key |
+|---|---|---|---|
+| Goal/project due within 3 days (today, tomorrow, in N days) | `v_upcoming_deadlines` | `DEADLINE_REMINDER` | `GOAL_DEADLINE:<id>:<deadline>` / `PROJECT_DEADLINE:<id>:<deadline>` |
+| Goal past its deadline, not completed | `v_upcoming_deadlines` | `PENDING_GOAL` | `GOAL_OVERDUE:<id>:<deadline>` |
+| Project past its deadline, not completed | `v_upcoming_deadlines` | `DEADLINE_REMINDER` | `PROJECT_OVERDUE:<id>:<deadline>` |
+| Planned activity (status `PLANNED`) starting within 24 hours | `planned_activities` | `PLANNED_ACTIVITY` | `PLANNED_ACTIVITY:<id>:<start epoch seconds>` |
+| Course 100% complete | `v_course_progress` | `MILESTONE` | `MILESTONE:COURSE:<id>:100` |
+| Goal completed in the last 7 days | `goals` | `MILESTONE` | `MILESTONE:GOAL:<id>` |
+| Learning streak of 3, 7, 14, 30, 60, 100, 200 or 365 days | `get_learning_streak()` | `MILESTONE` | `MILESTONE:STREAK:<days>:<streak start date>` |
+
+Because the deadline (or start time) is part of the key, changing it produces one new reminder for the new date.
+
+Settings (optional): `skilltrack.reminders.enabled` (default `true`; the tests set it to `false`) and
+`skilltrack.reminders.cron` (default `0 0 * * * *` = every hour on the hour).
+In the `dev` profile, `POST /api/dev/reminders/run` runs the rules immediately and returns how many were created.
+
 ### Example
 
 ```bash
@@ -141,6 +179,7 @@ Login is built by another team member. Until it is merged, two classes in `Skill
 |---|---|
 | `DevCurrentUserProvider` | Treats every request as coming from `demo@skilltrack.dev` (configurable with `skilltrack.dev.current-user-email`) |
 | `DevSecurityConfig` | Lets `/api/**` requests through Spring Security |
+| `DevReminderController` | `POST /api/dev/reminders/run` – runs the reminder rules now (can stay; it is dev-only) |
 
 Course and lesson code depends only on the `SkillTrack.common.CurrentUserProvider` interface.
 When authentication is merged, it should provide a real `CurrentUserProvider` (reading the logged-in user
@@ -152,6 +191,7 @@ from Spring Security), and the `SkillTrack.dev` package can be deleted. No cours
 src/main/java/SkillTrack/
 ├── common/   shared: CurrentUserProvider, exceptions, GlobalExceptionHandler
 ├── course/   courses and lessons: entities, repositories, DTOs, services, controllers
+├── notification/  notification inbox and duplicate-safe creation
 └── dev/      TEMPORARY dev-profile-only classes (see above)
 ```
 

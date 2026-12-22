@@ -2,6 +2,7 @@ package SkillTrack.course;
 
 import SkillTrack.common.BadRequestException;
 import SkillTrack.common.ResourceNotFoundException;
+import SkillTrack.common.SwitchableCurrentUser;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
