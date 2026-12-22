@@ -1,7 +1,6 @@
 package SkillTrack.course;
 
 import SkillTrack.common.BadRequestException;
-import SkillTrack.common.CurrentUserProvider;
 import SkillTrack.common.ResourceNotFoundException;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,8 +8,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -28,26 +25,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ActiveProfiles("dev")
-@Import({CourseService.class, CourseServiceTest.TestConfig.class})
+@Import({CourseService.class, SwitchableCurrentUser.Config.class})
 class CourseServiceTest {
-
-    /** Test-only "logged in user" that a test can switch. */
-    static class SwitchableCurrentUser implements CurrentUserProvider {
-        Long userId;
-
-        @Override
-        public Long getCurrentUserId() {
-            return userId;
-        }
-    }
-
-    @TestConfiguration
-    static class TestConfig {
-        @Bean
-        SwitchableCurrentUser switchableCurrentUser() {
-            return new SwitchableCurrentUser();
-        }
-    }
 
     @Autowired private CourseService courseService;
     @Autowired private LessonRepository lessonRepository;
