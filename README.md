@@ -1,6 +1,6 @@
-# SkillTrack Backend (Group 18) – Courses & Lessons
+# SkillTrack Backend (Group 18) – Courses, Lessons & Notifications
 
-Spring Boot backend for SkillTrack. This repository holds the **Courses and Lessons** module.
+Spring Boot backend for SkillTrack. This repository holds the **Courses and Lessons** and **Notifications** modules.
 The database schema (12 Flyway migrations) lives in the separate `SkillTrack-Database-` repository and is **not copied here**.
 
 ## Tech stack
@@ -124,6 +124,22 @@ Request body (`title` required; everything else optional):
 
 `completedAt` and the initial `sortOrder` are filled by database triggers.
 
+### Notifications
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/api/notifications` | My notifications whose `notifyAt` has passed, newest first. `?unreadOnly=true` for unread only |
+| GET | `/api/notifications/unread-count` | `{ "count": 3 }` |
+| PATCH | `/api/notifications/{id}` | `{ "read": true }` or `false` (`readAt` is filled/cleared by a database trigger) |
+| PATCH | `/api/notifications/read-all` | Mark all my due notifications read → `204` |
+| DELETE | `/api/notifications/{id}` | Delete → `204` |
+
+Users cannot create notifications through the API. Other modules create them in Java with
+`NotificationService.createIfAbsent(new NewNotification(...))`. It inserts with
+`ON CONFLICT (user_id, dedupe_key) DO NOTHING`, so calling it again with the same `dedupeKey`
+for the same user never creates a duplicate (it returns `false`).
+Example keys: `GOAL_DEADLINE:<goalId>:<deadline>`, `MILESTONE:COURSE:<courseId>:100`.
+
 ### Example
 
 ```bash
@@ -152,6 +168,7 @@ from Spring Security), and the `SkillTrack.dev` package can be deleted. No cours
 src/main/java/SkillTrack/
 ├── common/   shared: CurrentUserProvider, exceptions, GlobalExceptionHandler
 ├── course/   courses and lessons: entities, repositories, DTOs, services, controllers
+├── notification/  notification inbox and duplicate-safe creation
 └── dev/      TEMPORARY dev-profile-only classes (see above)
 ```
 

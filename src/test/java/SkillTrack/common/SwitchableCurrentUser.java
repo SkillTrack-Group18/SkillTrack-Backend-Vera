@@ -1,6 +1,5 @@
-package SkillTrack.course;
+package SkillTrack.common;
 
-import SkillTrack.common.CurrentUserProvider;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
@@ -10,7 +9,7 @@ import org.springframework.context.annotation.Bean;
  */
 public class SwitchableCurrentUser implements CurrentUserProvider {
 
-    Long userId;
+    public Long userId;
 
     @Override
     public Long getCurrentUserId() {
@@ -20,7 +19,7 @@ public class SwitchableCurrentUser implements CurrentUserProvider {
     @TestConfiguration
     public static class Config {
         @Bean
-        SwitchableCurrentUser switchableCurrentUser() {
+        public SwitchableCurrentUser switchableCurrentUser() {
             return new SwitchableCurrentUser();
         }
     }
