@@ -140,6 +140,28 @@ Users cannot create notifications through the API. Other modules create them in 
 for the same user never creates a duplicate (it returns `false`).
 Example keys: `GOAL_DEADLINE:<goalId>:<deadline>`, `MILESTONE:COURSE:<courseId>:100`.
 
+### Reminders (automatic)
+
+`ReminderScheduler` runs `ReminderService` **every hour** and creates the notifications listed in the proposal
+("reminders for upcoming deadlines, pending goals and planned learning activities, as well as milestone notifications").
+It only reads the database; every reminder has a `dedupe_key`, so repeated runs never create duplicates.
+
+| Rule | Source | Type | dedupe_key |
+|---|---|---|---|
+| Goal/project due within 3 days (today, tomorrow, in N days) | `v_upcoming_deadlines` | `DEADLINE_REMINDER` | `GOAL_DEADLINE:<id>:<deadline>` / `PROJECT_DEADLINE:<id>:<deadline>` |
+| Goal past its deadline, not completed | `v_upcoming_deadlines` | `PENDING_GOAL` | `GOAL_OVERDUE:<id>:<deadline>` |
+| Project past its deadline, not completed | `v_upcoming_deadlines` | `DEADLINE_REMINDER` | `PROJECT_OVERDUE:<id>:<deadline>` |
+| Planned activity (status `PLANNED`) starting within 24 hours | `planned_activities` | `PLANNED_ACTIVITY` | `PLANNED_ACTIVITY:<id>:<start epoch seconds>` |
+| Course 100% complete | `v_course_progress` | `MILESTONE` | `MILESTONE:COURSE:<id>:100` |
+| Goal completed in the last 7 days | `goals` | `MILESTONE` | `MILESTONE:GOAL:<id>` |
+| Learning streak of 3, 7, 14, 30, 60, 100, 200 or 365 days | `get_learning_streak()` | `MILESTONE` | `MILESTONE:STREAK:<days>:<streak start date>` |
+
+Because the deadline (or start time) is part of the key, changing it produces one new reminder for the new date.
+
+Settings (optional): `skilltrack.reminders.enabled` (default `true`; the tests set it to `false`) and
+`skilltrack.reminders.cron` (default `0 0 * * * *` = every hour on the hour).
+In the `dev` profile, `POST /api/dev/reminders/run` runs the rules immediately and returns how many were created.
+
 ### Example
 
 ```bash
@@ -157,6 +179,7 @@ Login is built by another team member. Until it is merged, two classes in `Skill
 |---|---|
 | `DevCurrentUserProvider` | Treats every request as coming from `demo@skilltrack.dev` (configurable with `skilltrack.dev.current-user-email`) |
 | `DevSecurityConfig` | Lets `/api/**` requests through Spring Security |
+| `DevReminderController` | `POST /api/dev/reminders/run` – runs the reminder rules now (can stay; it is dev-only) |
 
 Course and lesson code depends only on the `SkillTrack.common.CurrentUserProvider` interface.
 When authentication is merged, it should provide a real `CurrentUserProvider` (reading the logged-in user
