@@ -170,6 +170,29 @@ curl -i -X POST http://localhost:8080/api/courses -H "Content-Type: application/
   -d '{"title":"My course","provider":"YouTube"}'
 ```
 
+## Login and profiles
+
+| Method | Path | Token? | Result |
+|---|---|---|---|
+| POST | `/api/auth/register` | no | `{ "fullName", "email", "password", "timezone"? }` → `201`; `409` if the email is taken |
+| POST | `/api/auth/login` | no | `{ "email", "password" }` → `accessToken` (valid 1 hour) and the user; `401` if wrong |
+| GET | `/api/users/me` | yes | My profile |
+| PUT | `/api/users/me` | yes | Update `fullName`, `bio`, `avatarUrl`, `timezone`, `dailyStudyGoalMinutes` |
+| PUT | `/api/users/me/password` | yes | `{ "currentPassword", "newPassword" }` → `204` |
+
+Send the token with every other request: `Authorization: Bearer <accessToken>`. Without a valid token the answer is `401`.
+To log out, the client deletes its token. Changing the password does not cancel tokens already handed out; they expire within an hour.
+
+**Profiles**
+
+| `SPRING_PROFILES_ACTIVE` | Login | Use it for |
+|---|---|---|
+| `dev` | none, every request is the demo user | working on a module without logging in |
+| `local` | real login | trying the app as real users; uses the database settings from your `application-dev.yml` |
+| anything else | real login | set `SKILLTRACK_JWT_SECRET` to a random value of at least 32 characters |
+
+Never use `dev` on a server: it has no login.
+
 ## Temporary development code (to remove when authentication is merged)
 
 Login is built by another team member. Until it is merged, two classes in `SkillTrack.dev` are active

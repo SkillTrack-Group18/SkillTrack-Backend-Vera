@@ -1,0 +1,11 @@
+# Run on your own computer WITH real login:  SPRING_PROFILES_ACTIVE=local
+# (The "dev" profile has no login: every request is the demo user.)
+spring:
+  config:
+    import: classpath:application-dev.yml   # your own database settings (ignored by Git)
+
+skilltrack:
+  jwt:
+    # A new random signing key at every start, so restarting the app logs everyone out.
+    # Any other environment must set SKILLTRACK_JWT_SECRET (at least 32 characters).
+    secret: ${random.uuid}${random.uuid}
